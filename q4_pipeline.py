@@ -2152,7 +2152,8 @@ def should_post(ev: Event) -> tuple:
         return True, f"allowed (always-keep: {keep_phrase!r})"
 
     # 1. Sell-side / broker-hosted conference -> always drop.
-    broker = next((b for b in BROKER_NAMES if b in hay), None)
+    broker = next((b for b in BROKER_NAMES
+               if _has_word(hay, b.strip(" ,"))), None)
     if broker:
         return False, f"blocked (broker/sell-side host: {broker.strip()!r})"
 
@@ -2161,13 +2162,12 @@ def should_post(ev: Event) -> tuple:
     if blocked:
         return False, f"blocked (keyword: {blocked!r})"
 
-    # 3. Classify against the guest list (incl. medical congresses).
+        # 3. Not blocked -> keep. Still classify so the .ics label is useful.
     ev.event_type = classify(ev)
-    if ev.event_type != "unknown":
-        return True, f"allowed ({ev.event_type})"
-
-    # 4. Not sure -> safe mode: skip but log for a human to eyeball.
-    return False, "not on allow-list (safe mode: skip + log)"
+    if ev.event_type == "unknown":
+        ev.event_type = "unreviewed"
+        return True, "allowed (not blocked; unreviewed)"
+    return True, f"allowed ({ev.event_type})"
 
 
 # ---------------------------------------------------------------------------
